@@ -1,0 +1,177 @@
+<!doctype html>
+<html lang="vi"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Huu Phuoc Cloud · Thuê máy ảo & cửa hàng</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+:root{--ink:#0f2a33;--bg:#f2f6f7;--card:#fff;--acc:#0e7c86;--acc2:#f2b84b;--bad:#c8443b;--ok:#2a8f5b;--mut:#5d7480;--line:#dbe5e8}
+*{box-sizing:border-box}body{margin:0;font:15px/1.5 'Be Vietnam Pro',system-ui,sans-serif;background:var(--bg);color:var(--ink)}
+header{background:var(--ink);color:#fff;position:sticky;top:0;z-index:5}
+.bar{max-width:1100px;margin:auto;padding:10px 14px;display:flex;gap:12px;align-items:center;justify-content:space-between}
+.logo{font-weight:700;font-size:17px}.logo b{color:var(--acc2)}
+nav{display:flex;gap:4px;overflow-x:auto;max-width:1100px;margin:auto;padding:0 10px 8px}
+nav button{background:none;border:0;color:#b9cdd3;padding:8px 12px;border-radius:8px;font:inherit;white-space:nowrap;cursor:pointer}
+nav button.on{background:var(--acc);color:#fff}
+main{max-width:1100px;margin:auto;padding:16px 14px 60px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:14px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px}
+.card h3{margin:0 0 4px;font-size:20px}.mut{color:var(--mut);margin:2px 0 8px;font-size:13px}
+.spec{font-weight:500;margin:8px 0}.price{color:var(--acc);font-weight:700}
+.btn{background:var(--acc);color:#fff;border:0;border-radius:8px;padding:9px 16px;font:inherit;font-weight:500;cursor:pointer}
+.btn.alt{background:#e4eef0;color:var(--ink)}.btn.bad{background:var(--bad)}.btn.sm{padding:5px 10px;font-size:13px}
+input,select,textarea{width:100%;padding:9px 10px;border:1px solid var(--line);border-radius:8px;font:inherit;background:#fff;margin:4px 0 10px}
+textarea{min-height:70px;font-family:ui-monospace,monospace;font-size:12px}
+#modal{position:fixed;inset:0;background:#0f2a33aa;display:none;align-items:flex-end;justify-content:center;z-index:20;padding:0}
+#modal.on{display:flex}.sheet{background:#fff;width:100%;max-width:520px;max-height:92vh;overflow:auto;border-radius:16px 16px 0 0;padding:18px}
+@media(min-width:640px){#modal{align-items:center}.sheet{border-radius:16px}}
+.opt{display:flex;justify-content:space-between;gap:8px;padding:9px 10px;border:1px solid var(--line);border-radius:8px;margin:5px 0;cursor:pointer}
+.opt.out{opacity:.45;text-decoration:line-through;cursor:not-allowed}.opt:has(input:checked){border-color:var(--acc);background:#e8f5f6}
+.opt input{width:auto;margin:0 8px 0 0}
+.tag{display:inline-block;padding:2px 8px;border-radius:99px;font-size:12px;background:#e4eef0}
+.pending{background:#fdf0cf}.approved{background:#d8f0e3}.rejected,.cancelled{background:#f6dcd9}
+.tabs{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:14px}
+.msg{max-width:80%;padding:8px 12px;border-radius:12px;margin:6px 0;background:#e4eef0}.msg.me{margin-left:auto;background:var(--acc);color:#fff}.msg img{max-width:100%;border-radius:8px}
+.warn{background:#fdf0cf;padding:8px 12px;border-radius:8px;font-weight:500;margin:10px 0}
+.row{display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap}
+#toast{position:fixed;bottom:18px;left:50%;transform:translateX(-50%);background:var(--ink);color:#fff;padding:10px 16px;border-radius:10px;z-index:30;display:none}
+.center{min-height:70vh;display:grid;place-items:center;text-align:center}
+</style></head>
+<body>
+<header><div class="bar"><div class="logo">Huu Phuoc <b>Cloud</b></div><div id="who"></div></div><nav id="nav"></nav></header>
+<main id="main"></main><div id="modal"><div class="sheet" id="sheet"></div></div><div id="toast"></div>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
+<script>
+const SB_URL='YOUR_SUPABASE_URL', SB_KEY='YOUR_SUPABASE_ANON_KEY'; // dán Project URL + anon key
+const ZALO='0384333135', MAIL='HoTroHuuPhuoc@gmail.com', INVOICE='https://nguyenhuuphuocthptvt2010-ops.github.io/h-a-n-np/';
+const sb=supabase.createClient(SB_URL,SB_KEY);
+const $=s=>document.querySelector(s), main=$('#main');
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const vnd=n=>Number(n||0).toLocaleString('vi-VN')+'đ';
+const toast=t=>{const e=$('#toast');e.textContent=t;e.style.display='block';setTimeout(()=>e.style.display='none',3500)};
+const modal=h=>{$('#sheet').innerHTML=h;$('#modal').classList.add('on')}, closeM=()=>$('#modal').classList.remove('on');
+$('#modal').onclick=e=>{if(e.target.id==='modal')closeM()};
+const run=async(p,ok)=>{const{data,error}=await p;if(error){toast(error.message);return null}if(ok)toast(ok);return data??true};
+let me=null, view='ug', atab='orders', PL={}, PR={}, chatCh=null;
+
+// ---- Chặn can thiệp (chỉ răn đe; bảo mật thật nằm ở RLS/RPC phía Supabase) ----
+async function strike(e){e.preventDefault();if(!me)return;const{data}=await sb.rpc('add_strike');toast('Thao tác bị chặn');if(data&&new Date(data)>new Date())lockScreen(data)}
+addEventListener('keydown',e=>{const k=e.key.toLowerCase();if(e.key==='F12'||(e.ctrlKey&&e.shiftKey&&'ijc'.includes(k))||(e.ctrlKey&&['u','s'].includes(k))||(e.metaKey&&e.altKey&&'iju'.includes(k)))strike(e)});
+addEventListener('contextmenu',e=>e.preventDefault());
+function lockScreen(u){document.body.innerHTML=`<div class="center"><div><h2>Tài khoản tạm khóa</h2><p>Phát hiện nhiều lần mở công cụ can thiệp. Thử lại sau ${new Date(u).toLocaleString('vi-VN')}.</p><p class="mut">Liên hệ ${ZALO} · ${MAIL}</p></div></div>`}
+
+// ---- Khởi tạo & đăng nhập ----
+async function init(){
+  const{data:{session}}=await sb.auth.getSession();
+  if(!session){main.innerHTML=`<div class="center"><div><h1>Thuê máy ảo & mua sắm</h1><p class="mut">UG Phone · Redfinger · Sản phẩm số và vật lý</p><button class="btn" onclick="sb.auth.signInWithOAuth({provider:'google',options:{redirectTo:location.href}})">Đăng nhập bằng Gmail</button></div></div>`;return}
+  const{data:p}=await sb.from('profiles').select('*').eq('id',session.user.id).single();me=p;
+  if(p.locked_until&&new Date(p.locked_until)>new Date())return lockScreen(p.locked_until);
+  $('#who').innerHTML=`<span class="mut">${esc(p.full_name)}</span> <button class="btn alt sm" onclick="sb.auth.signOut().then(()=>location.reload())">Thoát</button>`;
+  nav();go('ug');
+  sb.channel('live').on('postgres_changes',{event:'*',schema:'public'},c=>{if(['cloud_plans','other_products'].includes(c.table)&&!view.startsWith('adm'))go(view,true);if(c.table==='orders'&&(view==='orders'||view==='adm'))go(view,true)}).subscribe();
+}
+function nav(){const t=[['ug','UG Phone'],['redfinger','Redfinger'],['shop','Sản phẩm'],['orders','Đơn hàng'],['chat','CSKH'],['adm','Quản trị']];
+  $('#nav').innerHTML=t.map(([k,l])=>`<button id="n-${k}" onclick="go('${k}')">${l}</button>`).join('')}
+function go(v,quiet){view=v;document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('on',b.id==='n-'+v));
+  if(chatCh){sb.removeChannel(chatCh);chatCh=null}
+  ({ug:()=>plans('ug'),redfinger:()=>plans('redfinger'),shop,orders,chat,adm})[v]()}
+
+// ---- Máy ảo ----
+async function plans(pv){
+  const d=await run(sb.from('cloud_plans').select('*').eq('provider',pv).order('sort'));if(!d)return;PL={...PL,...Object.fromEntries(d.map(p=>[p.id,p]))};
+  main.innerHTML=`<div class="grid">${d.map(p=>`<div class="card"><h3>${esc(p.tier)}</h3><p class="mut">${esc(p.tagline)}</p><p class="spec">${esc(p.cores)} · RAM ${esc(p.ram)} · ROM ${esc(p.rom)}</p><p>Từ <span class="price">${vnd(Math.min(...p.durations.map(x=>x.p)))}</span></p><button class="btn" onclick="rent('${p.id}')">Thuê</button></div>`).join('')}</div>`}
+function rent(id){const p=PL[id];
+  const sel=(name,arr,l)=>`<b>${name}</b>`+arr.map((x,i)=>`<label class="opt ${x.out=='1'?'out':''}"><span><input type="radio" name="${name}" value="${i}" ${x.out=='1'?'disabled':''}>${esc(l(x))}</span>${x.out=='1'?'<span class="tag">Hết hàng</span>':''}</label>`).join('');
+  modal(`<h3>${esc(p.tier)} · Cấu hình & Server</h3>${sel('server',p.servers,x=>x.n+' ('+x.ms+')')}${p.android.length>1?sel('android',p.android,x=>x.v):''}${sel('gói',p.durations,x=>x.l+' — '+vnd(x.p))}
+  <div class="row" style="margin-top:12px"><b>Báo giá: <span id="q" class="price">—</span></b><button class="btn" onclick="rentGo('${id}')">Thanh toán</button></div>`);
+  $('#sheet').onchange=()=>{const i=document.querySelector('[name=gói]:checked');$('#q').textContent=i?vnd(p.durations[i.value].p):'—'}}
+function rentGo(id){const p=PL[id],g=n=>document.querySelector(`[name=${n}]:checked`);
+  if(!g('server')||!g('gói'))return toast('Chọn server và gói thời hạn');
+  const dur=+g('gói').value,an=g('android')?p.android[g('android').value].v:p.android[0]?.v;
+  checkout({type:'cloud',id,dur,server:p.servers[g('server').value].n,android:an,title:`${p.provider.toUpperCase()} ${p.tier} · ${p.durations[dur].l}`,price:+p.durations[dur].p,qty:1})}
+
+// ---- Sản phẩm khác ----
+async function shop(){const d=await run(sb.from('other_products').select('*').order('created_at',{ascending:false}));if(!d)return;PR=Object.fromEntries(d.map(p=>[p.id,p]));
+  main.innerHTML=d.length?`<div class="grid">${d.map(p=>{const out=p.type!=='service'&&!(p.stock>0);return`<div class="card">${p.image_url?`<img src="${esc(p.image_url)}" alt="" style="width:100%;border-radius:8px;aspect-ratio:4/3;object-fit:cover">`:''}<h3 style="font-size:17px">${esc(p.name)}</h3><p class="mut">${esc(p.category)} · ${p.type==='digital'?'Giao tự động':p.type==='physical'?'Hàng vật lý':'Dịch vụ'}</p><p class="mut">${esc(p.description)}</p><p><span class="price">${vnd(p.price)}</span> ${p.orig_price?`<s class="mut">${vnd(p.orig_price)}</s>`:''}</p><button class="btn" ${out?'disabled':''} onclick="buy('${p.id}')">${out?'Hết hàng':'Mua'}</button></div>`}).join('')}</div>`:'<p class="mut">Chưa có sản phẩm nào.</p>'}
+function buy(id){const p=PR[id];modal(`<h3>${esc(p.name)}</h3>${p.type==='service'||p.type==='digital'&&0?'':''}<label>Số lượng<input id="qty" type="number" min="1" max="${p.stock||99}" value="1"></label>${p.options?.length?`<label>Tùy chọn<select id="opt">${p.options.map(o=>`<option>${esc(o)}</option>`).join('')}</select></label>`:''}<button class="btn" onclick="checkout({type:'product',id:'${id}',title:'${esc(p.name).replace(/'/g,'')}',price:${p.price},qty:+$('#qty').value,option:$('#opt')?.value})">Thanh toán</button>`)}
+
+// ---- Thanh toán ----
+let CK=null;
+function checkout(it){CK={it,disc:0,promo:''};modal(`<h3>Thanh toán</h3><p>${esc(it.title)}${it.qty>1?' × '+it.qty:''}</p><b>Phương thức</b>
+  ${[['bank','Ngân hàng'],['wallet','Ví điện tử'],['cash','Tiền mặt (gần shop)']].map(([v,l],i)=>`<label class="opt"><span><input type="radio" name="m" value="${v}" ${i?'':'checked'}>${l}</span></label>`).join('')}
+  <b>Mã giảm giá</b><div class="row" style="flex-wrap:nowrap"><input id="pc" placeholder="Nhập mã"><button class="btn alt" onclick="applyPromo()">Áp dụng</button></div>
+  <div class="row"><b>Tổng: <span id="tot" class="price">${vnd(it.price*it.qty)}</span></b><button class="btn" onclick="confirmPay()">Tiếp tục</button></div>`)}
+async function applyPromo(){const c=$('#pc').value.trim().toUpperCase(),{data}=await sb.from('promo_codes').select('*').eq('code',c).maybeSingle();
+  const sub=CK.it.price*CK.it.qty;if(!data||(data.expires_at&&new Date(data.expires_at)<new Date())||(data.max_uses&&data.used>=data.max_uses)){CK.promo='';CK.disc=0;toast('Mã không hợp lệ')}
+  else{CK.promo=c;CK.disc=Math.min(sub,sub*data.percent/100+Number(data.amount_off));toast('Đã áp mã')}$('#tot').textContent=vnd(sub-CK.disc)}
+async function confirmPay(){const m=document.querySelector('[name=m]:checked').value,it=CK.it;
+  const o=await run(sb.rpc('place_order',{p_items:[it],p_method:m,p_promo:CK.promo||null}));if(!o)return;CK.o=o;
+  if(m==='cash')return done(o);
+  const info=`${me.full_name} ${o.code} ${it.title}`.slice(0,50);
+  modal(`<h3>Quét QR BIDV</h3><img alt="QR" style="width:100%;max-width:300px;display:block;margin:auto" src="https://img.vietqr.io/image/BIDV-8921081405-compact2.png?amount=${o.total}&addInfo=${encodeURIComponent(info)}&accountName=${encodeURIComponent('NGUYEN HUU PHUOC')}">
+  <p style="text-align:center">NGUYEN HUU PHUOC · 8921081405 · BIDV chi nhánh HẬU GIANG<br><b class="price">${vnd(o.total)}</b><br>${esc(info)}</p><div class="warn">QR chỉ sử dụng 1 lần, vui lòng không dùng lại lần 2</div>
+  <button class="btn" style="width:100%" onclick="paid()">Đã thanh toán</button>`)}
+async function paid(){await run(sb.rpc('claim_paid',{p_id:CK.o.id}));done(CK.o)}
+function done(o){const hinh=o.method==='cash'?'Tiền mặt (Áp dụng người dùng gần shop)':'Thanh toán qua Ngân hàng (Áp dụng thanh toán online toàn hệ thống)';
+  const text=`Đơn hàng: ${CK.it.title}\nMã đơn hàng: ${o.code}\nSố tiền: ${vnd(o.total)}\nHình thức: ${hinh}`;
+  navigator.clipboard?.writeText(text).catch(()=>{});
+  modal(`<h3>Đã gửi đơn ${esc(o.code)}</h3><p>Đơn chờ Admin duyệt tối đa 24 giờ. Nếu chưa được duyệt, liên hệ CSKH ${ZALO} hoặc ${MAIL}.</p><div class="warn">Nội dung tin nhắn Zalo đã được sao chép. Mở Zalo và dán để gửi.</div><pre style="white-space:pre-wrap;background:#f2f6f7;padding:10px;border-radius:8px">${esc(text)}</pre>
+  <a class="btn" style="display:block;text-align:center;text-decoration:none" target="_blank" href="https://zalo.me/${ZALO}">Mở Zalo ${ZALO}</a>`)}
+
+// ---- Đơn hàng của tôi ----
+async function orders(){const d=await run(sb.from('orders').select('*,order_items(*)').order('created_at',{ascending:false}));if(!d)return;
+  const{data:keys}=await sb.from('digital_stock_keys').select('order_id,key_value');
+  main.innerHTML=d.map(o=>`<div class="card" style="margin-bottom:10px"><div class="row"><b>${esc(o.code)}</b><span class="tag ${o.status}">${{pending:'Chờ duyệt',approved:'Đã duyệt',rejected:'Từ chối',cancelled:'Đã hủy'}[o.status]}</span></div>
+  ${o.order_items.map(i=>`<div class="mut">${esc(i.title)} × ${i.qty}</div>`).join('')}<b class="price">${vnd(o.total)}</b>
+  ${(keys||[]).filter(k=>k.order_id===o.id).map(k=>`<pre style="background:#f2f6f7;padding:8px;border-radius:8px;white-space:pre-wrap">${esc(k.key_value)}</pre>`).join('')}
+  ${o.status==='pending'?`<button class="btn bad sm" onclick="setSt('${o.id}','cancelled')">Hủy đơn</button>`:''}</div>`).join('')||'<p class="mut">Chưa có đơn hàng.</p>'}
+const setSt=async(id,s)=>{if(await run(sb.rpc('set_order_status',{p_id:id,p_status:s}),'Đã cập nhật'))go(view)};
+
+// ---- Chat CSKH ----
+const bub=(m,mine)=>`<div class="msg ${mine?'me':''}">${m.image_url?`<img src="${esc(m.image_url)}" alt="">`:''}${esc(m.body)}</div>`;
+async function sendMsg(uid,role){const f=$('#img').files[0],b=$('#txt').value.trim();if(!b&&!f)return;let url=null;
+  if(f){const p=`${uid}/${Date.now()}-${f.name.replace(/[^\w.]/g,'_')}`;const{error}=await sb.storage.from('support').upload(p,f);if(error)return toast(error.message);url=sb.storage.from('support').getPublicUrl(p).data.publicUrl}
+  await run(sb.from('support_messages').insert({user_id:uid,sender_role:role,body:b,image_url:url}));$('#txt').value='';$('#img').value=''}
+const composer=(uid,role)=>`<div class="row" style="flex-wrap:nowrap"><input id="txt" placeholder="Nhập tin nhắn"><input id="img" type="file" accept="image/*" style="max-width:110px"><button class="btn" onclick="sendMsg('${uid}','${role}')">Gửi</button></div>`;
+async function chat(){const{data}=await sb.from('support_messages').select('*').eq('user_id',me.id).order('created_at');
+  main.innerHTML=`<div class="card"><h3>Chat với CSKH</h3><div id="log" style="min-height:240px">${(data||[]).map(m=>bub(m,m.sender_role==='user')).join('')}</div>${composer(me.id,'user')}</div>`;
+  chatCh=sb.channel('c'+me.id).on('postgres_changes',{event:'INSERT',schema:'public',table:'support_messages',filter:`user_id=eq.${me.id}`},p=>{$('#log')?.insertAdjacentHTML('beforeend',bub(p.new,p.new.sender_role==='user'))}).subscribe()}
+
+// ---- Quản trị ----
+async function adm(){
+  if(me.role!=='admin'){main.innerHTML=`<div class="card" style="max-width:460px;margin:auto"><h3>Nhập mã Admin</h3><p class="mut">Mã dùng 1 lần, cấp riêng cho email của bạn.</p><input id="ac" placeholder="ADMIN-NHP-0000-*****-*****-*****"><button class="btn" onclick="redeem()">Xác nhận</button><hr style="border:0;border-top:1px solid var(--line);margin:16px 0"><h3>Cấp mã Admin</h3><input id="ap" type="password" placeholder="Mật khẩu cấp mã"><input id="ae" placeholder="Gmail của tài khoản được cấp"><button class="btn alt" onclick="issue()">Tạo mã</button><pre id="out" style="white-space:pre-wrap"></pre></div>`;return}
+  const T=[['orders','Đơn hàng'],['plans','Máy ảo'],['prods','Sản phẩm'],['promo','Mã giảm giá'],['cash','Thu chi'],['chatA','Chat'],['codes','Mã Admin']];
+  main.innerHTML=`<div class="tabs">${T.map(([k,l])=>`<button class="btn ${atab===k?'':'alt'} sm" onclick="atab='${k}';adm()">${l}</button>`).join('')}</div><div id="ab"></div>`;A[atab]()}
+const redeem=async()=>{if(await run(sb.rpc('redeem_admin_code',{p_code:$('#ac').value}),'Đã cấp quyền Admin')){me.role='admin';adm()}};
+const issue=async()=>{const c=await run(sb.rpc('issue_admin_code',{p_pass:$('#ap').value,p_email:$('#ae').value}));if(c)$('#out').textContent=c};
+const A={
+ async orders(){const d=await run(sb.from('orders').select('*,order_items(*)').order('created_at',{ascending:false}));
+  $('#ab').innerHTML=d.map(o=>`<div class="card" style="margin-bottom:10px"><div class="row"><b>${esc(o.code)}</b><span class="tag ${o.status}">${o.status}${o.claimed?' · đã báo thanh toán':''}</span></div><div class="mut">${esc(o.customer_name)} · ${o.method} · ${o.order_items.map(i=>esc(i.title)+' ×'+i.qty).join(', ')}</div><b class="price">${vnd(o.total)}</b>
+  <div style="margin-top:8px;display:flex;gap:6px;flex-wrap:wrap">${o.status==='pending'?`<button class="btn sm" onclick="admSt('${o.id}','approved')">Duyệt</button><button class="btn bad sm" onclick="admSt('${o.id}','rejected')">Từ chối</button>`:''}${o.status==='approved'?`<a class="btn sm" style="text-decoration:none" target="_blank" href="${INVOICE}">Xuất hóa đơn</a><button class="btn bad sm" onclick="admSt('${o.id}','cancelled')">Hủy & hoàn kho</button>`:''}</div></div>`).join('')||'<p class="mut">Chưa có đơn.</p>'},
+ async plans(){const d=await run(sb.from('cloud_plans').select('*').order('provider').order('sort'));
+  $('#ab').innerHTML=`<p class="mut">Sửa JSON rồi bấm Lưu. Đặt "out":"1" để đánh dấu hết hàng. Giá là trường "p".</p>`+d.map(p=>`<div class="card" style="margin-bottom:10px"><b>${p.provider.toUpperCase()} ${esc(p.tier)}</b>${['servers','android','durations'].map(f=>`<label class="mut">${f}<textarea id="${f}-${p.id}">${esc(JSON.stringify(p[f]))}</textarea></label>`).join('')}<button class="btn sm" onclick="savePlan('${p.id}')">Lưu</button></div>`).join('')},
+ async prods(){const d=await run(sb.from('other_products').select('*').order('created_at',{ascending:false}));
+  $('#ab').innerHTML=`<div class="card" style="margin-bottom:12px"><h3 style="font-size:17px">Thêm sản phẩm</h3><input id="pn" placeholder="Tên"><input id="pcat" placeholder="Danh mục"><select id="pt"><option value="digital">Giao key/tài khoản tự động</option><option value="physical">Hàng vật lý</option><option value="service">Dịch vụ</option></select><input id="pp" type="number" placeholder="Giá bán"><input id="po" type="number" placeholder="Giá gốc (tùy chọn)"><input id="pst" type="number" placeholder="Tồn kho (hàng vật lý)"><input id="pi" placeholder="Link hình ảnh"><input id="pv" placeholder="Biến thể, cách nhau bằng dấu phẩy"><textarea id="pd" placeholder="Mô tả"></textarea><textarea id="pk" placeholder="Danh sách key/tài khoản, mỗi dòng một mục (sản phẩm tự động)"></textarea><button class="btn" onclick="addProd()">Đăng bán</button></div>`+d.map(p=>`<div class="card row" style="margin-bottom:8px"><span>${esc(p.name)} · ${vnd(p.price)} · tồn ${p.stock??'—'}</span><span><button class="btn alt sm" onclick="editProd('${p.id}',${p.price})">Giá</button> <button class="btn bad sm" onclick="delProd('${p.id}')">Xóa</button></span></div>`).join('')},
+ async promo(){const d=await run(sb.from('promo_codes').select('*'));
+  $('#ab').innerHTML=`<div class="card" style="margin-bottom:12px"><input id="cc" placeholder="MÃ"><input id="cp" type="number" placeholder="% giảm"><input id="ca" type="number" placeholder="Hoặc số tiền giảm"><input id="cm" type="number" placeholder="Số lượt tối đa (tùy chọn)"><button class="btn" onclick="addPromo()">Tạo / cập nhật mã</button></div>`+d.map(c=>`<div class="card row" style="margin-bottom:8px"><span>${esc(c.code)} · ${c.percent}% + ${vnd(c.amount_off)} · dùng ${c.used}/${c.max_uses??'∞'}</span><button class="btn bad sm" onclick="delPromo('${c.code}')">Xóa</button></div>`).join('')},
+ async cash(){const d=await run(sb.from('cashflow_ledger').select('*').order('created_at',{ascending:false}));const s=k=>d.filter(x=>x.kind===k).reduce((a,x)=>a+Number(x.amount),0);
+  $('#ab').innerHTML=`<div class="card" style="margin-bottom:12px"><div class="row"><span>Thu <b class="price">${vnd(s('thu'))}</b></span><span>Chi <b style="color:var(--bad)">${vnd(s('chi'))}</b></span><span>Lãi <b>${vnd(s('thu')-s('chi'))}</b></span></div><hr style="border:0;border-top:1px solid var(--line)"><select id="lk"><option value="thu">Thu</option><option value="chi">Chi</option></select><input id="la" type="number" placeholder="Số tiền"><input id="ln" placeholder="Ghi chú"><button class="btn" onclick="addLedger()">Ghi nhận</button></div>`+d.map(x=>`<div class="card row" style="margin-bottom:6px"><span>${x.kind==='thu'?'＋':'－'} ${vnd(x.amount)} · ${esc(x.note)}</span><span class="mut">${new Date(x.created_at).toLocaleDateString('vi-VN')}</span></div>`).join('')},
+ async chatA(){const d=await run(sb.from('support_messages').select('*,profiles(full_name)').order('created_at'));const g={};d.forEach(m=>(g[m.user_id]??=[]).push(m));
+  $('#ab').innerHTML=Object.entries(g).map(([u,ms])=>`<div class="card" style="margin-bottom:10px"><b>${esc(ms[0].profiles?.full_name)}</b>${ms.slice(-12).map(m=>bub(m,m.sender_role==='admin')).join('')}${composer(u,'admin').replace(/id="(txt|img)"/g,`id="$1-${u}"`)}</div>`).join('')||'<p class="mut">Chưa có tin nhắn.</p>';
+  document.querySelectorAll('#ab .card').forEach((c,i)=>{const u=Object.keys(g)[i];c.querySelector('button').onclick=async()=>{const t=c.querySelector('input[id^=txt]'),f=c.querySelector('input[type=file]');let url=null;
+   if(f.files[0]){const p=`${u}/${Date.now()}-${f.files[0].name.replace(/[^\w.]/g,'_')}`;const{error}=await sb.storage.from('support').upload(p,f.files[0]);if(error)return toast(error.message);url=sb.storage.from('support').getPublicUrl(p).data.publicUrl}
+   if(await run(sb.from('support_messages').insert({user_id:u,sender_role:'admin',body:t.value.trim(),image_url:url})))A.chatA()}})},
+ async codes(){const d=await run(sb.from('admin_codes').select('*').order('created_at',{ascending:false}));
+  $('#ab').innerHTML=d.map(c=>`<div class="card" style="margin-bottom:6px"><code>${esc(c.code)}</code><div class="mut">${esc(c.issued_for)} · ${c.used_by?'đã dùng':'chưa dùng'}</div></div>`).join('')||'<p class="mut">Chưa cấp mã nào.</p>'}};
+const admSt=async(id,s)=>{if(await run(sb.rpc('set_order_status',{p_id:id,p_status:s}),'Đã cập nhật'))A.orders()};
+const savePlan=async id=>{try{const u={};['servers','android','durations'].forEach(f=>u[f]=JSON.parse($(`#${f}-${id}`).value));await run(sb.from('cloud_plans').update(u).eq('id',id),'Đã lưu (cập nhật realtime)')}catch{toast('JSON không hợp lệ')}};
+const addProd=async()=>{const t=$('#pt').value,keys=$('#pk').value.split('\n').map(s=>s.trim()).filter(Boolean);
+  const p=await run(sb.from('other_products').insert({name:$('#pn').value,category:$('#pcat').value,type:t,price:+$('#pp').value,orig_price:+$('#po').value||null,stock:t==='physical'?+$('#pst').value||0:t==='digital'?0:null,image_url:$('#pi').value||null,description:$('#pd').value,options:$('#pv').value.split(',').map(s=>s.trim()).filter(Boolean)}).select().single());
+  if(p&&t==='digital'&&keys.length)await run(sb.from('digital_stock_keys').insert(keys.map(k=>({product_id:p.id,key_value:k}))));if(p){toast('Đã đăng bán');A.prods()}};
+const editProd=async(id,pr)=>{const v=prompt('Giá mới (đ)',pr);if(v&&await run(sb.from('other_products').update({price:+v}).eq('id',id),'Đã cập nhật'))A.prods()};
+const delProd=async id=>{if(confirm('Xóa sản phẩm?')&&await run(sb.from('other_products').delete().eq('id',id)))A.prods()};
+const addPromo=async()=>{if(await run(sb.from('promo_codes').upsert({code:$('#cc').value.trim().toUpperCase(),percent:+$('#cp').value||0,amount_off:+$('#ca').value||0,max_uses:+$('#cm').value||null}),'Đã lưu mã'))A.promo()};
+const delPromo=async c=>{if(await run(sb.from('promo_codes').delete().eq('code',c)))A.promo()};
+const addLedger=async()=>{if(await run(sb.from('cashflow_ledger').insert({kind:$('#lk').value,amount:+$('#la').value,note:$('#ln').value}),'Đã ghi'))A.cash()};
+init();
+</script></body></html>

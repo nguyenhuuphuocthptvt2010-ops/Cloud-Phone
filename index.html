@@ -42,7 +42,7 @@ textarea{min-height:70px;font-family:ui-monospace,monospace;font-size:12px}
 <main id="main"></main><div id="modal"><div class="sheet" id="sheet"></div></div><div id="toast"></div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
 <script>
-const SB_URL='YOUR_SUPABASE_URL', SB_KEY='YOUR_SUPABASE_ANON_KEY'; // dán Project URL + anon key
+const SB_URL='https://shpgeimrysxupveqibyh.supabase.co', SB_KEY='sb_publishable_MUSk9i-KqoD2axABqY3DrA_pBYgkmd_'; // dán Project URL + anon key
 const ZALO='0384333135', MAIL='HoTroHuuPhuoc@gmail.com', INVOICE='https://nguyenhuuphuocthptvt2010-ops.github.io/h-a-n-np/';
 if(!/^https:\/\/.+\.supabase\.co/.test(SB_URL)||SB_KEY.startsWith('YOUR_')){document.getElementById('main').innerHTML='<div class="card"><h3>Chưa cấu hình Supabase</h3><p>Mở index.html, thay SB_URL và SB_KEY bằng Project URL và anon public key rồi upload lại.</p></div>';throw new Error('Thiếu cấu hình Supabase')}
 const sb=supabase.createClient(SB_URL,SB_KEY);

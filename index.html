@@ -145,7 +145,7 @@ function refundReq(id){const o=ORD[id];RF={o,at:new Date()};
 function refundStep2(){RF.reason=$('#rr').value.trim();if(!RF.reason)return toast('Nhập lý do hoàn trả');
   modal(`<h3>Phương thức hoàn tiền</h3>${[['bank','Ngân hàng'],['wallet','Ví điện tử'],['cash','Tiền mặt']].map(([v,l],i)=>`<label class="opt"><span><input type="radio" name="rm" value="${v}" ${i?'':'checked'}>${l}</span></label>`).join('')}<div id="rinfo"></div><button class="btn" style="margin-top:10px" onclick="refundSend()">Gửi lệnh hoàn tiền</button>`);
   const draw=()=>{const m=document.querySelector('[name=rm]:checked').value;$('#rinfo').innerHTML=m==='cash'?'<p class="mut">Nhận tiền mặt trực tiếp tại shop.</p>':`<input id="rb" placeholder="${m==='bank'?'Tên ngân hàng':'Tên ví (MoMo, ZaloPay...)'}"><input id="rh" placeholder="Tên chủ tài khoản" oninput="this.value=this.value.toUpperCase()"><input id="rn" placeholder="Số tài khoản / SĐT ví"><label class="mut">Hoặc úp ảnh QR nhận tiền<input id="rq" type="file" accept="image/*"></label>`};
-  $('#sheet').onchange=draw;draw()}
+  $('#sheet').onchange=e=>{if(e.target.name==='rm')draw()};draw()}
 async function refundSend(){const m=document.querySelector('[name=rm]:checked').value;let info={},qr=null;
   if(m!=='cash'){info={bank:$('#rb').value.trim(),holder:$('#rh').value.trim(),number:$('#rn').value.trim()};const f=$('#rq').files[0];
    if(f){const pth=`refund/${me.id}/${Date.now()}-${f.name.replace(/[^\w.]/g,'_')}`,{error}=await sb.storage.from('support').upload(pth,f);if(error)return toast(error.message);qr=sb.storage.from('support').getPublicUrl(pth).data.publicUrl}

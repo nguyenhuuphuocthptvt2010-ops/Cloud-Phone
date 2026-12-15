@@ -262,7 +262,7 @@ async function banSave(id){const k=$('#bk').value;if(await run(sb.rpc('admin_ban
 async function unban(id){if(confirm('Gỡ xử lý tài khoản này?')&&await run(sb.rpc('admin_unban_user',{p_user:id}),'Đã gỡ xử lý'))A[atab]()}
 
 // ---- Thông báo ----
-const notifyUser=(uid,t,b)=>uid===null||uid?sb.rpc('admin_notify',{p_user:uid||null,p_title:t,p_body:b}):null;
+const notifyUser=async(uid,t,b)=>{if(uid!==null&&!uid)return{data:null,error:null};const r=await sb.rpc('admin_notify',{p_user:uid||null,p_title:t,p_body:b});if(r.error)toast('Lỗi gửi thông báo: '+r.error.message);return r};
 const ask=l=>new Promise(r=>{NFR=r;modal(`<h3>${esc(l)}</h3><p>Có gửi thông báo này cho người dùng không?</p><div style="display:grid;gap:8px"><button class="btn" onclick="closeM();NFR(true)">${esc(l)} và gửi thông báo</button><button class="btn alt" onclick="closeM();NFR(false)">${esc(l)}, không thông báo</button></div>`)});
 async function sendNote(){const t=$('#nh').value.trim();if(!t)return toast('Nhập tiêu đề');let uid=null;
   if($('#nt').value==='one'){const{data:u}=await sb.from('profiles').select('id').ilike('email',$('#ng').value.trim()).maybeSingle();if(!u)return toast('Không tìm thấy Gmail này');uid=u.id}

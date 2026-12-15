@@ -45,6 +45,9 @@ body.authbg{background:#0b1020;color:#e8ecff}body.authbg header{display:none}
 .atabs{display:flex;background:#ffffff12;border-radius:12px;padding:4px;margin-bottom:16px}.atabs button{flex:1;border:0;background:none;color:#aab3d6;padding:9px;border-radius:9px;font:inherit;font-weight:700;cursor:pointer}.atabs button.on{background:linear-gradient(135deg,#3ecf8e,#2bb6a0);color:#05261a}
 .pw{position:relative}.pw button{position:absolute;right:6px;top:7px;background:none;border:0;cursor:pointer;font-size:16px}.lnk{background:none;border:0;color:#7dd3fc;cursor:pointer;font:inherit;margin-top:12px;width:100%}
 .hintp{font-size:12px;color:#aab3d6;margin:-6px 0 10px}
+/* Cho phép chọn, sao chép, dán toàn trang */
+html,body,*{-webkit-user-select:text;user-select:text;-webkit-touch-callout:default}
+button,.btn,nav button{-webkit-user-select:text;user-select:text}
 </style></head>
 <body>
 <header><div class="bar"><div class="logo">Huu Phuoc <b>Cloud</b></div><div id="who"></div></div><nav id="nav"></nav></header>
@@ -160,7 +163,10 @@ const fmtT=t=>{const d=new Date(t),n=new Date();return d.toDateString()===n.toDa
 const seenGet=()=>{try{return JSON.parse(localStorage.getItem('hp_chat_seen')||'{}')}catch{return{}}};
 const seenSet=u=>{try{const x=seenGet();x[u]=new Date().toISOString();localStorage.setItem('hp_chat_seen',JSON.stringify(x))}catch{}};
 const toBottom=()=>{const l=$('#log');if(l)l.scrollTop=l.scrollHeight};
-const bub=(m,mine)=>`<div class="msg ${mine?'me':''}" data-id="${m.id}">${m.image_url?`<img src="${esc(m.image_url)}" alt="">`:m.image_path?`<img data-path="${esc(m.image_path)}" alt="" style="min-height:48px">`:''}${esc(m.body)}<div style="font-size:11px;opacity:.65;text-align:right">${fmtT(m.created_at)}</div></div>`;
+async function cpMsg(btn){const el=btn.closest('.msg');if(!el)return;const c=el.cloneNode(true);c.querySelectorAll('.mrow,img').forEach(e=>e.remove());const t=c.textContent.trim();if(!t)return;
+  let ok=false;try{await navigator.clipboard.writeText(t);ok=true}catch{try{const a=document.createElement('textarea');a.value=t;a.style.cssText='position:fixed;opacity:0';document.body.appendChild(a);a.select();ok=document.execCommand('copy');a.remove()}catch{}}
+  const o=btn.textContent;btn.textContent=ok?'✓ Đã chép':'Lỗi';setTimeout(()=>btn.textContent=o,1500);if(typeof toast==='function')toast(ok?'Đã sao chép vào bộ nhớ tạm':'Không sao chép được')}
+const bub=(m,mine)=>`<div class="msg ${mine?'me':''}" data-id="${m.id}">${m.image_url?`<img src="${esc(m.image_url)}" alt="">`:m.image_path?`<img data-path="${esc(m.image_path)}" alt="" style="min-height:48px">`:''}${esc(m.body)}<div class="mrow" style="font-size:11px;opacity:.75;display:flex;justify-content:space-between;align-items:center;gap:12px;margin-top:2px">${m.body?'<button type="button" class="cpm" onclick="cpMsg(this)" style="background:transparent;border:1px solid currentColor;color:inherit;border-radius:10px;padding:1px 8px;font-size:11px;cursor:pointer">Sao chép</button>':'<span></span>'}<span>${fmtT(m.created_at)}</span></div></div>`;
 const addBub=(m,mine)=>{const l=$('#log');if(!l||(m.id&&l.querySelector(`[data-id="${m.id}"]`)))return;l.insertAdjacentHTML('beforeend',bub(m,mine));toBottom()};
 async function sendMsg(uid,role){const f=$('#img').files[0],b=$('#txt').value.trim();if(!b&&!f)return;let url=null;
   if(f){const p=`${uid}/${Date.now()}-${f.name.replace(/[^\w.]/g,'_')}`;const{error}=await sb.storage.from('support').upload(p,f);if(error)return toast(error.message);url=sb.storage.from('support').getPublicUrl(p).data.publicUrl}
